@@ -499,7 +499,7 @@ class AgentUsageIndicator extends PanelMenu.Button {
 
     _noticeItem(title, subtitle) {
         const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'aiu-item'});
-        const box = new St.BoxLayout({vertical: true, x_expand: true});
+        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
         box.add_child(new St.Label({text: title, style_class: 'aiu-notice'}));
         if (subtitle) {
             const hint = new St.Label({text: subtitle, style_class: 'aiu-dim aiu-wrap'});
@@ -512,7 +512,7 @@ class AgentUsageIndicator extends PanelMenu.Button {
 
     _addProvider(provider) {
         const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'aiu-item'});
-        const card = new St.BoxLayout({vertical: true, x_expand: true, style_class: 'aiu-card'});
+        const card = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'aiu-card'});
 
         const titleRow = new St.BoxLayout({x_expand: true, style_class: 'aiu-card-header'});
 
@@ -663,7 +663,7 @@ class AgentUsageIndicator extends PanelMenu.Button {
     _limitRow(entry) {
         const percent = Math.max(0, Number(entry.percent) || 0);
         const severity = this._severity(percent);
-        const row = new St.BoxLayout({vertical: true, x_expand: true, style_class: 'aiu-limit'});
+        const row = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'aiu-limit'});
 
         const head = new St.BoxLayout({x_expand: true, style_class: 'aiu-limit-header'});
         const label = new St.Label({

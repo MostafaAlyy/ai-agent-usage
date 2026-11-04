@@ -124,6 +124,52 @@ print(f"  \033[32m✓\033[0m {', '.join(sorted(mine))} unique across installed e
 PY
 [ $? -ne 0 ] && fails=$((fails + 1))
 
+head_ "GNOME Shell compatibility"
+python3 - "$EXT" <<'PY'
+import json, re, shutil, subprocess, sys
+from pathlib import Path
+
+ext = Path(sys.argv[1])
+status = 0
+def bad(msg):
+    global status
+    print(f"  \033[31m✗\033[0m {msg}"); status = 1
+
+# The running Shell must be listed. If it is not, GNOME refuses the extension --
+# or, with disable-extension-version-validation set, force-loads it, which is how
+# a removed API took the top bar down after the GNOME 50 -> 51 upgrade.
+meta = json.loads((ext / "metadata.json").read_text())
+if shutil.which("gnome-shell"):
+    major = subprocess.run(["gnome-shell", "--version"], capture_output=True, text=True).stdout.split()[-1].split(".")[0]
+    if major in meta.get("shell-version", []):
+        print(f"  \033[32m✓\033[0m running GNOME Shell {major} is in shell-version")
+    else:
+        bad(f"running GNOME Shell {major} is not in shell-version {meta.get('shell-version')}")
+
+# APIs GNOME Shell has removed. Each one throws at runtime inside the Shell, which
+# no syntax check can see.
+removed = [
+    (r"St\.BoxLayout\(\{[^}]*\bvertical\s*:", "St.BoxLayout 'vertical' (deprecated in 48, removed in 51; use orientation: Clutter.Orientation.VERTICAL)"),
+    (r"\.vertical\s*=(?!=)", "BoxLayout .vertical setter (deprecated in 48, removed in 51; set .orientation)"),
+    (r"\.(add|remove)_actor\(", "add_actor/remove_actor (removed in 46; use add_child/remove_child)"),
+    (r"Clutter\.Container\b", "Clutter.Container (removed in 46)"),
+    (r"\bExtensionUtils\b", "ExtensionUtils (removed in 45; use the Extension class)"),
+    (r"^\s*(?:const|let|var)\s.*=\s*imports\.", "legacy imports.* in a Shell-loaded module (45+ is ESM only)"),
+]
+for name in ("extension.js", "prefs.js"):
+    text = (ext / name).read_text(encoding="utf-8")
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith(("//", "*", "/*")):
+            continue
+        for pattern, why in removed:
+            if re.search(pattern, line):
+                bad(f"{name}:{lineno}: {why}")
+if status == 0:
+    print(f"  \033[32m✓\033[0m no removed GNOME Shell APIs in extension.js / prefs.js")
+sys.exit(status)
+PY
+[ $? -ne 0 ] && fails=$((fails + 1))
+
 head_ "Schema compiles"
 if out=$(glib-compile-schemas --strict --dry-run "$EXT/schemas" 2>&1); then
   ok "gschema is valid"
