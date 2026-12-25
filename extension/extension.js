@@ -138,6 +138,7 @@ class AgentUsageIndicator extends PanelMenu.Button {
         super._init(0.5, 'AI Agent Usage');
         this._extension = extension;
         this._settings = extension.getSettings();
+        this._indicatorDestroyed = false;
         this._snapshot = null;
         this._countdownLabels = [];
         this._refreshing = false;
@@ -305,6 +306,8 @@ class AgentUsageIndicator extends PanelMenu.Button {
                 if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                     log_(`could not read the snapshot: ${error.message}`);
             }
+            if (this._indicatorDestroyed)
+                return;
             this._snapshot = parsed;
             this._render();
         });
@@ -348,7 +351,6 @@ class AgentUsageIndicator extends PanelMenu.Button {
         this._refreshing = true;
         this._render();
         proc.communicate_utf8_async(null, null, (source, result) => {
-            this._refreshing = false;
             try {
                 const [, , stderr] = source.communicate_utf8_finish(result);
                 if (!source.get_successful())
@@ -356,6 +358,9 @@ class AgentUsageIndicator extends PanelMenu.Button {
             } catch (error) {
                 log_(`collector failed: ${error.message}`);
             }
+            if (this._indicatorDestroyed)
+                return;
+            this._refreshing = false;
             this._render();
         });
     }
@@ -821,6 +826,8 @@ class AgentUsageIndicator extends PanelMenu.Button {
     }
 
     _onDestroy() {
+        // Pending Gio operations still need to finish, but their actors are gone.
+        this._indicatorDestroyed = true;
         if (this._dbus) {
             this._dbus.unexport();
             this._dbus = null;
